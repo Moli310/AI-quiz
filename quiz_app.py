@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-# In[ ]:
+# In[1]:
 
 
 import gradio as gr
@@ -16,49 +16,67 @@ questions = [
     {"q": "Which branch of AI teaches computers to learn from data?", "options": ["Deep Learning 🧠", "Machine Learning", "Natural Language Processing", "Robotics 🤖"], "answer": 1},
 ]
 
-# ----------------- Shuffle questions -----------------
+# Shuffle questions
 random.shuffle(questions)
-total_questions = 5
-current_index = 0
-score = 0
+total_questions = len(questions)
 
-# ----------------- Quiz logic -----------------
-def quiz_app(selected_option, index=0):
-    global score
-    # Check answer
-    if selected_option == questions[index]["options"][questions[index]["answer"]]:
-        score += 1
-        result = "✅ Correct!"
-    else:
-        result = f"❌ Wrong! Correct answer: {questions[index]['options'][questions[index]['answer']]}"
+# ----------------- Quiz State -----------------
+quiz_state = {
+    "index": 0,
+    "score": 0
+}
+
+# ----------------- Quiz Logic -----------------
+def next_question(selected_option=None):
+    index = quiz_state["index"]
+    score = quiz_state["score"]
+    
+    result_text = ""
+    # Check previous answer
+    if selected_option is not None:
+        correct_option = questions[index]["options"][questions[index]["answer"]]
+        if selected_option == correct_option:
+            score += 1
+            result_text = "✅ Correct!"
+        else:
+            result_text = f"❌ Wrong! Correct answer: {correct_option}"
+        quiz_state["score"] = score
     
     # Move to next question
-    next_index = index + 1
-    if next_index >= total_questions:
-        result += f"\n🎉 Quiz Completed! Score: {score}/{total_questions}"
-        next_index = 0
-        score = 0
+    index += 1
+    if index >= total_questions:
+        final_score = quiz_state["score"]
+        quiz_state["index"] = 0
+        quiz_state["score"] = 0
+        return "", [], 0, f"🎉 Quiz Completed! Your Score: {final_score}/{total_questions}\nClick Next to play again!"
     
-    next_question = questions[next_index]["q"]
-    options = questions[next_index]["options"]
+    quiz_state["index"] = index
+    current_question = questions[index]["q"]
+    options = questions[index]["options"]
+    question_number = f"Question {index + 1}/{total_questions}"
     
-    return next_question, options, next_index, result
+    return current_question, options, index, result_text or question_number
 
 # ----------------- Gradio Interface -----------------
-iface = gr.Interface(
-    fn=quiz_app,
-    inputs=[
-        gr.Radio(choices=questions[0]["options"], label=questions[0]["q"]),
-        gr.Number(value=0, visible=False)  # Hidden index tracker
-    ],
-    outputs=[
-        gr.Textbox(label="Next Question"),
-        gr.Radio(label="Options"),
-        gr.Number(label="Index", visible=False),
-        gr.Textbox(label="Result")
-    ],
-    live=True
-)
+with gr.Blocks() as demo:
+    question_text = gr.Textbox(label="Question", interactive=False)
+    options = gr.Radio(label="Options", choices=questions[0]["options"])
+    index_tracker = gr.Number(value=0, visible=False)
+    result_box = gr.Textbox(label="Result / Info", interactive=False)
+    
+    next_button = gr.Button("Next Question")
+    
+    next_button.click(
+        fn=next_question,
+        inputs=[options],
+        outputs=[question_text, options, index_tracker, result_box]
+    )
 
-iface.launch()
+demo.launch()
+
+
+# In[ ]:
+
+
+
 
